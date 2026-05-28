@@ -620,10 +620,20 @@ bool common_chat_templates_was_explicit(const struct common_chat_templates * tmp
 }
 
 // LFM2 format detection: template uses <|tool_list_start|>[...]<|tool_list_end|> around the tool list
-// and <|tool_call_start|>[...]<|tool_call_end|> around each tool call
+// and <|tool_call_start|>[...]<|tool_call_end|> around each tool call.
+// Some LFM2 variants drop the tool-list wrapper tokens (advertising tools with a plain
+// "List of tools: [...]" prompt) but still wrap tool calls in <|tool_call_start|>...<|tool_call_end|>.
+// Detect either signal so those templates use the LFM2 parser - which matches the
+// <|tool_call_start|>[name(args)]<|tool_call_end|> output exactly - instead of falling through to the
+// autoparser, which does not implement the python-style [name(args)] call grammar.
 static bool is_lfm2_template(const std::string & src) {
-    return src.find("<|tool_list_start|>") != std::string::npos &&
-           src.find("<|tool_list_end|>")   != std::string::npos;
+    const bool has_tool_list_wrappers =
+        src.find("<|tool_list_start|>") != std::string::npos &&
+        src.find("<|tool_list_end|>")   != std::string::npos;
+    const bool has_tool_call_wrappers =
+        src.find("<|tool_call_start|>") != std::string::npos &&
+        src.find("<|tool_call_end|>")   != std::string::npos;
+    return has_tool_list_wrappers || has_tool_call_wrappers;
 }
 
 common_chat_prompt_preset common_chat_get_asr_prompt(const common_chat_templates * chat_templates) {
